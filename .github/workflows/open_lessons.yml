@@ -1,0 +1,41 @@
+name: Open the new lessons
+on:
+  schedule:            # Mondays, 4:23 and again at 6:53 in the morning in Nigeria, in case the first one is late
+    - cron: "23 3 * * 1"
+    - cron: "53 5 * * 1"
+  workflow_dispatch:   # the "Run workflow" button, to open a week by hand
+    inputs:
+      week:
+        description: "Week to open (leave empty for this week)"
+        required: false
+permissions:
+  contents: write
+concurrency: open-lessons
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open this week's lessons, test them, then save
+        env:
+          KIT_KEY: ${{ secrets.KIT_KEY }}
+          WEEK: ${{ inputs.week }}
+        run: |
+          set -euo pipefail
+          [ -f .github/next-lessons.enc ] || { echo "Every lesson is open."; exit 0; }
+          T="$RUNNER_TEMP"; mkdir "$T/full"
+          openssl enc -d -aes-256-cbc -pbkdf2 -in .github/next-lessons.enc -pass env:KIT_KEY | tar -xz -C "$T/full"
+          now=$(cat .github/week.txt)
+          week=${WEEK:-$(python3 "$T/full/build_week.py" now)}
+          case "$week" in [1-8]) ;; *) echo "The week must be 1 to 8"; exit 1;; esac
+          if [ "$week" -le "$now" ]; then echo "Week $now is already open."; exit 0; fi
+          python3 "$T/full/build_week.py" "$T/full/kit" "$week" "$T/new"
+          rsync -a --delete --exclude .git --exclude .github/next-lessons.enc "$T/new/" ./
+          [ "$week" -lt 8 ] || rm .github/next-lessons.enc
+          python3 .github/check_lessons.py
+          git config user.name "Vesto-Design"
+          git config user.email "Vesto-Design@users.noreply.github.com"
+          git add -A
+          git diff --cached --stat
+          git commit -m "Open the week $week lessons"
+          git push

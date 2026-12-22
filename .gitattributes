@@ -1,0 +1,4 @@
+# Keep Linux line endings so scripts and exercises work on every computer
+* text=auto eol=lf
+*.png binary
+*.enc binary

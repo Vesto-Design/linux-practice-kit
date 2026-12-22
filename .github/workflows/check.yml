@@ -1,0 +1,10 @@
+name: Check the lessons on Ubuntu
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  lessons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: lsb_release -d && python3 .github/check_lessons.py
